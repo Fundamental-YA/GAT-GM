@@ -94,9 +94,27 @@ def get_label_scaler(data):
     data.change_label(label_changed)
     return [ave, std]
 
-def get_loss(type):
+def get_loss(type, train_data=None):
     if type == 'classification':
-        return nn.BCEWithLogitsLoss(reduction='none')
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if train_data is not None:
+            labels = np.array(train_data.label(), dtype=object)
+            task_num = labels.shape[1] if labels.ndim > 1 else 1
+            pos_weights = []
+            for t in range(task_num):
+                col = np.array([x[t] for x in labels if x[t] is not None], dtype=np.float32)
+                if len(col) == 0:
+                    pos_weights.append(1.0)
+                    continue
+                pos_ratio = col.mean()
+                pw = (1 - pos_ratio) / (pos_ratio + 1e-8) * 4  #
+                pw = float(np.clip(pw, 1.0, 20.0))   # 限制范围，防止极端
+                pos_weights.append(pw)
+            print(f"[动态pos_weight] {pos_weights}")
+            pos_weight = torch.tensor(pos_weights, device=device)
+        else:
+            pos_weight = torch.tensor([1.0], device=device)
+        return nn.BCEWithLogitsLoss(pos_weight=pos_weight, reduction='none')
     elif type == 'regression':
         return nn.MSELoss(reduction='none')
     else:

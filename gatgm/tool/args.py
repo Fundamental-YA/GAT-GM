@@ -1,6 +1,8 @@
 from argparse import ArgumentParser, Namespace
 import torch
 from .tool import mkdir  # Assuming 'tool.py' has mkdir, if not, import from utils
+import glob
+import os
 
 def add_train_argument(p):
     p.add_argument('--data_path',type=str,
@@ -41,9 +43,21 @@ def add_train_argument(p):
                    help='Enable 3D features extraction and usage in GAT.')
     p.add_argument('--edge_dim', type=int, default=20,
                    help='Dimension of edge features for 3D in GAT.')
+    '''
     p.add_argument('--gat_scale', type=float, default=0.5,
                    help='Scale factor for GAT and FPN fusion.')
-        # ===== GAT parameters =====
+    '''
+    # ===== RDKit =====
+    p.add_argument('--rdkit_threads', type=int, default=0,
+                   help='Number of threads for RDKit ETKDGv3. Default is 0 (auto-detect). Set to 1 on servers to avoid deadlock.')
+    p.add_argument('--rdkit_seed', type=int, default=42,
+                   help='Random seed for RDKit 3D conformation generation. Default is 42.')
+    # ===== 3DCache parameters =====
+    p.add_argument('--cache_dir', type=str, default='3d_cache',
+                   help='Directory to store 3D feature caches.')
+    p.add_argument('--cache_share', action='store_true',
+                   help='If set, do not append dataset name to the cache directory.')
+    # ===== GAT parameters =====
     p.add_argument('--nhid', type=int, default=64,
                    help='Hidden size of GAT attention heads.')
     p.add_argument('--nheads', type=int, default=4,
@@ -57,14 +71,62 @@ def add_train_argument(p):
     p.add_argument('--dropout', type=float, default=0.1,
                    help='Dropout rate for FPN part.')
 
+    # ===== Fusion mode =====
+    p.add_argument('--fusion_mode', type=str,
+                   choices=['fpn_only', 'gat_only', 'linear', 'gate', 'concat'],
+                   default='concat',
+                   help='Fusion strategy: fpn_only / gat_only / linear / gate / concat')
+    
+    p.add_argument('--fusion_alpha', type=float, default=0.5,
+                   help='Alpha for linear fusion (used only when fusion_mode=linear)')
+    p.add_argument('--fusion_heads', type=int, default=4,
+                   help='(Reserved)')
+    p.add_argument('--fusion_dropout', type=float, default=None,
+                   help='Dropout for modality fusion module. If None, use args.dropout')
+    
     # ===== Shared model size =====
     p.add_argument('--hidden_size', type=int, default=256,
                    help='Hidden size used across GAT/FPN/FFN.')
-
+    '''
+    # ===== labels comparation ======
+    p.add_argument('--use_label_corr', action='store_true',
+                    help='Enable label correlation regularization for multi-task learning.')
+    p.add_argument('--lambda_corr', type=float, default=0.1,
+                    help='Weight for label correlation loss (default: 0.1).')
+    '''
     p.add_argument('--train_each_label', action='store_true',
                    help='If set, train each label separately (single-task per label) instead of joint multi-task training.')
 
+    #===== Set train =====
+    p.add_argument('--init_lr', type=float, default=1e-4,
+               help='Initial learning rate for NoamLR.')
+    p.add_argument('--double_div_mask', type=lambda x: (str(x).lower() == 'true'), default=True,
+               help='Whether to apply the extra division by mask.sum() in epoch_train loss (default: True).')
+    p.add_argument('--max_lr', type=float, default=1e-3,
+                help='Maximum learning rate for NoamLR.')
+    p.add_argument('--final_lr', type=float, default=1e-4,
+                help='Final learning rate for NoamLR.')
+    p.add_argument('--warmup_epochs', type=float, default=2.0,
+                help='Number of warmup epochs for NoamLR.')
+    p.add_argument('--num_lrs', type=int, default=1,
+                help='Number of learning rate schedules (usually 1).')
+    p.add_argument('--cuda', type=lambda x: (str(x).lower() == 'true'), default=None,
+                help='Whether to use CUDA. Default: auto-detect. Set to true/false to force.')
 
+'''
+def add_reinforce_argument(p):
+    add_train_argument(p)
+    p.add_argument('--teacher_paths', type=str, nargs='+', default=None,
+                   help='List of model.pt paths for teacher models.')
+    p.add_argument('--teacher_dir', type=str, default=None,
+                   help='Directory containing teacher model.pt files.')
+    p.add_argument('--val_scores_path', type=str, default=None,
+                   help='Optional path to pre-calculated validation scores matrix.')
+    p.add_argument('--alpha', type=float, default=0.5,
+                   help='Weight for hard loss vs soft loss. Loss = alpha * Hard + (1-alpha) * Soft.')
+    p.add_argument('--weight_temperature', type=float, default=1.0,
+                   help='Temperature for softmax. High values (e.g., 1.0 or 2.0) smooth weights for small datasets.')
+'''
 
 def add_predict_argument(p):
     p.add_argument('--predict_path', type=str,
@@ -76,9 +138,11 @@ def add_predict_argument(p):
     p.add_argument('--batch_size', type=int,default=50,
                    help='The size of batch.')
 
+'''
 def add_hyper_argument(p):
     p.add_argument('--search_num', type=int,default=10,
                    help='The number of hyperparameters searching.')
+'''
 
 def add_interfp_argument(p):
     p.add_argument('--log_path', type=str,default='log',
@@ -117,14 +181,48 @@ def set_train_argument():
     if args.fp_type not in ['mixed','morgan']:
         raise ValueError('Fingerprint type is error.')
 
+    if args.cuda is None:
+        args.cuda = torch.cuda.is_available()
+    
+    return args
+
+"""
+def set_reinforce_argument():
+    p = ArgumentParser()
+    add_reinforce_argument(p)
+    args = p.parse_args()
+    
+    assert args.data_path
+    assert args.dataset_type
+
+    # 自动解析目录中的 pt 文件
+    if args.teacher_dir:
+        # 支持递归查找子目录下的 model.pt 或根目录下的所有 .pt 文件
+        pt_files = sorted(glob.glob(os.path.join(args.teacher_dir, '**', '*.pt'), recursive=True))
+        if not pt_files:
+            # 如果没查到子目录，尝试匹配当前目录下所有的 .pt
+            pt_files = sorted(glob.glob(os.path.join(args.teacher_dir, '*.pt')))
+        args.teacher_paths = pt_files
+
+    assert args.teacher_paths and len(args.teacher_paths) > 0, "No teacher .pt files found in teacher_paths or teacher_dir!"
+    
+    mkdir(args.save_path)
+    
+    if args.metric is None:
+        if args.dataset_type == 'classification':
+            args.metric = 'auc'
+        elif args.dataset_type == 'regression':
+            args.metric = 'rmse'
+
     args.cuda = torch.cuda.is_available()
-    args.init_lr = 1e-4
-    args.max_lr = 1e-3
-    args.final_lr = 1e-4
-    args.warmup_epochs = 2.0
+    args.init_lr = 5e-5  # 微调阶段使用较小 LR
+    args.max_lr = 5e-5
+    args.final_lr = 1e-5
+    args.warmup_epochs = 1.0
     args.num_lrs = 1
     
     return args
+"""
 
 def set_predict_argument():
     p = ArgumentParser()
@@ -140,6 +238,7 @@ def set_predict_argument():
     
     return args
 
+"""
 def set_hyper_argument():
     p = ArgumentParser()
     add_train_argument(p)
@@ -173,6 +272,7 @@ def set_hyper_argument():
     args.search_now = 0
     
     return args
+"""
 
 def set_interfp_argument():
     p = ArgumentParser()
@@ -204,5 +304,4 @@ def set_intergraph_argument():
     
     mkdir(args.figure_path, isdir = True)
     
-
     return args

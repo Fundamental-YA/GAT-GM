@@ -1,4 +1,3 @@
-# /home/abc/桌面/_______ph4_______/gatgm/tool/tool.py
 import os
 import csv
 import logging
