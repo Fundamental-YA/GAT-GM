@@ -237,8 +237,8 @@ python predict.py \
 本项目构建了一个融合  **3D 增强图注意力网络（GAT）** 、**分子指纹网络（FPN）** 与 **RDKit 2D 三轨描述符编码器** 的多模态分子属性预测框架，并通过 **原子级交叉注意力（NodeLevelCrossAttention）** 与 **多模态融合模块（ModalityFusion）** 完成跨模态信息整合。
 
 ## 整体架构
+<img width="2446" height="1376" alt="GAT-GM" src="https://github.com/user-attachments/assets/bad3865d-d49d-4c4d-a885-0b2b4cde13f9" />
 
-<img width="870" height="312" alt="image" src="https://github.com/user-attachments/assets/79bb1b65-541b-44d8-ba46-48b96d999b0c" />
 
 
 
@@ -247,7 +247,7 @@ python predict.py \
 1. **分子预处理与多模态输入构建**
 
 * **分子清洗与去盐**：解析 SMILES 后去除盐离子并保留最大分子碎片（重原子图）。
-* **3D 构象与特征提取**：在 `--use_3d_features` 开启时，使用 ETKDGv3 生成多构象并经 MMFF94 优化筛选最低能量构象，提取原子间距离/RBF 特征、成键与空间邻接关系、二面角（$\sin/\cos$）、氢键供受体信息、质心距离、空间位阻及全局 3D 特征，支持按数据集或共享目录缓存（`3d_cache`）；构象生成失败时自动回退至 2D 距离矩阵或零特征填充。
+* **3D 构象与特征提取**：在 `--use_3d_features` 开启时，使用 ETKDGv3 生成多构象并经 MMFF94 优化筛选最低能量构象，提取原子间距离/RBF 特征、成键与空间邻接关系、二面角（sin\cos）、氢键供受体信息、质心距离、空间位阻及全局 3D 特征，支持按数据集或共享目录缓存（`3d_cache`）；构象生成失败时自动回退至 2D 距离矩阵或零特征填充。
 * **指纹分支（FPN）**：支持 `morgan`（1024 维）与 `mixed`（默认，MACCS + ErG + PubChem 共 1489 维），经 `Linear -> Dropout -> ReLU -> Linear` 映射到 `hidden_size`。
 * **RDKit 2D 三轨特征（`RDKitTrackFusion`）**：将描述符拆分为物理值轨、计算失败掩码轨与极值掩码轨；批处理时对物理值轨做中位数填充与标准化，掩码轨保留 `0/1` 状态，经门控与偏置融合及 `LayerNorm` 输出 `rdkit_h`。
 
