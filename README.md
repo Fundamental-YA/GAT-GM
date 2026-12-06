@@ -1,7 +1,14 @@
 # GAT-GM
 
-<font size=1>Prediction of Drug Properites using GAT-FPGNN with 3D Features
-</font>
+<font size=1>Prediction of Drug Properites using GAT-FPGNN with 3D Features</font>
+
+[![Python](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)](#)
+[![PyTorch](https://img.shields.io/badge/PyTorch-1.13.0-EE4C2C?logo=pytorch&logoColor=white)](#)
+[![CUDA](https://img.shields.io/badge/CUDA-11.7-success?logo=nvidia&logoColor=white)](#)
+[![CUDA](https://img.shields.io/badge/CUDA-12.x-success?logo=nvidia&logoColor=white)](#)
+[![RDKit](https://img.shields.io/badge/RDKit-2024.03.6-00CC00?logo=rdkit&logoColor=white)](#)
+[![Model](https://img.shields.io/badge/Model-FPGNN%20%2B%203D--GAT%20%2B%20RDKit-ff69b4)](#)
+![Version](https://img.shields.io/badge/version-1.2.0-blue)
 
 # 使用 (Usage)
 
@@ -273,6 +280,16 @@ python predict.py \
 * **优化器与调度器**：采用 `Adam` 配合 `NoamLR`（线性 warmup 后指数衰减）。
 * **早停与模型保存**：监控验证集指标，连续 `--patience` 轮无提升提前终止，保存验证集最佳权重（`model.pt`）。
 * **划分与任务支持**：支持单任务与多任务（含逐标签独立训练 `--train_each_label`）、随机划分与骨架划分。
+
+## 结果
+
+| 数据集名称	| 任务类型|	任务数量 |	划分方式 |	评估指标 |	测试集平均性能|
+|------------|----------|--------|--------|---------|---------------|
+|BBBP|	二分类	|1	|Random / Scaffold|	ROC-AUC	|0.935/0.902|
+|BACE	|二分类|	1	|Random / Scaffold|	ROC-AUC|	0.885/0.862|
+|Tox21	|二分类|	12|	Random / Scaffold|	ROC-AUC	|0.852/0.825|
+|HIV	|二分类|1	|Scaffold|	ROC-AUC|	0.800|
+|ESOL|回归	|1	|Random|	RMSE	|0.592|
 
 # 注释
 
