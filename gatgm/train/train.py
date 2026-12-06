@@ -147,7 +147,7 @@ def predict(model, data, batch_size, scaler, rdkit_imputer, rdkit_scaler):
     
     return np.vstack(pred)
 
-def compute_score(pred, label, metric_f, args, log):
+def compute_score(pred, label, metric_f, args, log, scaler=None, labels_scaled=False):
     info = log.info
     batch_size = args.batch_size
     task_num = args.task_num
@@ -172,6 +172,12 @@ def compute_score(pred, label, metric_f, args, log):
     for i in range(task_num):
         y_true = np.array(label_val[i], dtype=np.float64)
         y_pred = np.array(pred_val[i], dtype=np.float64)
+        if data_type == "regression" and scaler is not None:
+            mean, std = scaler
+            y_pred =y_pred * std[i] + mean[i]
+            if labels_scaled:
+                y_true = y_true *std[i] +mean[i]
+
 
         # ==========过滤==========
         nan_mask = np.isnan(y_pred)
@@ -350,11 +356,17 @@ def fold_train(args, log):
 
                     train_pred = predict(model, train_data_i, args.batch_size, label_scaler_i, fold_imputer, fold_scaler)
                     train_label = train_data_i.label()
-                    train_score = compute_score(train_pred, train_label, metric_f, args, log)
+                    train_score = compute_score(
+                        train_pred, train_label, metric_f, args, log,
+                        scaler=label_scaler_i, labels_scaled=True
+                        )
 
                     val_pred = predict(model, val_data_i, args.batch_size, label_scaler_i, fold_imputer, fold_scaler)
                     val_label = val_data_i.label()
-                    val_score = compute_score(val_pred, val_label, metric_f, args, log)
+                    val_score = compute_score(
+                        val_pred, val_label, metric_f, args, log,
+                        scaler=label_scaler_i, labels_scaled=False
+                        )
 
                     print()
                     info(f'Train loss = {train_loss:.6f}')
@@ -391,7 +403,10 @@ def fold_train(args, log):
                     model = load_model(model_save_file, args.cuda, log)
                     test_pred = predict(model, test_data_i, args.batch_size, label_scaler_i, fold_imputer, fold_scaler)
                     test_label = test_data_i.label()
-                    test_score = compute_score(test_pred, test_label, metric_f, args, log)
+                    test_score = compute_score(
+                        test_pred, test_label, metric_f, args, log,
+                        scaler=label_scaler_i, labels_scaled=False
+                        )
                     score_value = test_score[0] if len(test_score) > 0 else float('nan')
                 else:
                     if best_score == float('inf') or best_score == -float('inf'):
@@ -447,11 +462,17 @@ def fold_train(args, log):
 
         train_pred = predict(model, train_data, args.batch_size, label_scaler, fold_imputer, fold_scaler)
         train_label = train_data.label()
-        train_score = compute_score(train_pred, train_label, metric_f, args, log)
+        train_score = compute_score(
+            train_pred, train_label, metric_f, args, log,
+            scaler=label_scaler, labels_scaled=True
+            )
 
         val_pred = predict(model, val_data, args.batch_size, label_scaler, fold_imputer, fold_scaler)
         val_label = val_data.label()
-        val_score = compute_score(val_pred, val_label, metric_f, args, log)
+        val_score = compute_score(
+            val_pred, val_label, metric_f, args, log,
+            scaler=label_scaler, labels_scaled=False
+            )
 
         print()
         info(f'Train loss = {train_loss:.6f}')
@@ -490,7 +511,10 @@ def fold_train(args, log):
     model = load_model(os.path.join(args.save_path, 'model.pt'), args.cuda, log)
     test_pred = predict(model, test_data, args.batch_size, label_scaler, fold_imputer, fold_scaler)
     test_label = test_data.label()
-    test_score = compute_score(test_pred, test_label, metric_f, args, log)
+    test_score = compute_score(
+        test_pred, test_label, metric_f, args, log,
+        scaler=label_scaler, labels_scaled=False
+        )
 
     ave_test_score = np.nanmean(test_score)
 
