@@ -244,7 +244,9 @@ python predict.py \
 本项目构建了一个融合  **3D 增强图注意力网络（GAT）** 、**分子指纹网络（FPN）** 与 **RDKit 2D 三轨描述符编码器** 的多模态分子属性预测框架，并通过 **原子级交叉注意力（NodeLevelCrossAttention）** 与 **多模态融合模块（ModalityFusion）** 完成跨模态信息整合。
 
 ## 整体架构
-<img width="2446" height="1376" alt="GAT-GM" src="https://github.com/user-attachments/assets/bad3865d-d49d-4c4d-a885-0b2b4cde13f9" />
+
+<img width="4892" height="2752" alt="GAT-GMtoumei" src="https://github.com/user-attachments/assets/b2cdcc8d-bc71-4997-a77e-df48830cb38d" />
+
 
 
 
