@@ -1,3 +1,17 @@
+"""
+Created on Sun Aug 25 20:29:36 2019
+
+@author: charleshen
+
+@Note: The code are copyed from PyBioMed, with a minor repair
+
+https://www.ncbi.nlm.nih.gov/pubmed/29556758
+
+these are SMARTS patterns corresponding to the PubChem fingerprints
+https://astro.temple.edu/~tua87106/list_fingerprints.pdf
+ftp://ftp.ncbi.nlm.nih.gov/pubchem/specifications/pubchem_fingerprints.txt
+
+"""
 
 _type = 'SMARTS-based'
 
